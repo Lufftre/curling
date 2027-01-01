@@ -1,0 +1,15 @@
+name = "curling"
+workspace = "ludde"
+tags = ["curling"]
+
+[resources.curlingdb]
+service = "birme-osc-postgresql"
+options = { PostgresPassword = "{{secrets.curlingdbpw}}" }
+secrets = { curlingdbpw = { generate = 32 } }
+
+[apps.curling]
+runtime = "nodejs"
+git = "https://github.com/Lufftre/curling"
+ref = "main"
+bindings = { DATABASE = "curlingdb" }
+env = { ADMIN_PASSWORD = "${env.ADMIN_PASSWORD}" }

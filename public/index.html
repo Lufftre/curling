@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schenkel – curlingturneringar</title>
+<meta name="description" content="Lottning, resultat och tabell för curlingturneringar enligt Schenkelsystemet, 8–16 lag.">
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#12429b">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="app"><noscript>Sidan behöver JavaScript.</noscript></main>
+<dialog id="ask"><form method="dialog"><p></p><div class="row"><button value="no">Avbryt</button><button value="yes" class="primary"></button></div></form></dialog>
+<dialog id="login" aria-labelledby="login-title"><form><h2 id="login-title">Logga in</h2><p>Arrangörer loggar in för att skapa turneringar och mata in resultat.</p>
+<label><span>Lösenord</span><input type="password" autocomplete="current-password" required></label><p class="err" role="alert"></p>
+<div class="row"><button type="button" data-cancel>Avbryt</button><button class="primary">Logga in</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
