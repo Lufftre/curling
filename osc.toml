@@ -4,12 +4,13 @@ tags = ["curling"]
 
 [resources.curlingdb]
 service = "birme-osc-postgresql"
-options = { PostgresPassword = "{{secrets.curlingdbpw}}" }
-secrets = { curlingdbpw = { generate = 32 } }
+# Created without public access (publicAccess: false, which osc.toml cannot express).
+options = { PostgresPassword = "{{secrets.curlingdbpw}}", PostgresUser = "curling", PostgresDb = "curling" }
+secrets = { curlingdbpw = { env = "DB_PASSWORD" } }
 
 [apps.curling]
 runtime = "nodejs"
 git = "https://github.com/Lufftre/curling"
 ref = "main"
-bindings = { DATABASE = "curlingdb" }
-env = { ADMIN_PASSWORD = "${env.ADMIN_PASSWORD}" }
+
+# DATABASE_URL and ADMIN_PASSWORD are encrypted parameters in the store curlingcfg. See README.

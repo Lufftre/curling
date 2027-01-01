@@ -13,9 +13,16 @@ Tournament tool for the Schenkel system, 8–16 teams. Everyone can follow tourn
 
 ## Deploy
 
-Runs on Eyevinn OSC in the `ludde` workspace, described in `osc.toml`. The organiser password is in `.env` (not in git). Changing it logs everyone out.
+Runs on Eyevinn OSC in the `ludde` workspace, described in `osc.toml`. The passwords are in `.env` (not in git). Push to `main`, then rebuild:
 
-    set -a; . ./.env; set +a; osc up
+    osc apps restart curling --rebuild --workspace ludde
+
+The app reads `DATABASE_URL` (the in-cluster address of `curlingdb`) and `ADMIN_PASSWORD` from the parameter store `curlingcfg`. Changing the password logs everyone out:
+
+    osc params set --secret curlingcfg ADMIN_PASSWORD --workspace ludde
+    osc apps restart curling --workspace ludde
+
+The database has no public port. `osc.toml` cannot express that, so a recreated database must be made through the API with `publicAccess: false`.
 
 Deleted tournaments are only hidden (`deleted_at`) and can be restored in the database.
 
