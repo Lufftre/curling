@@ -11,7 +11,7 @@ h1, h2, h3, p { margin: 0; }
 h1, h2, .rounds, .name, .plate, table { font-family: Display, "Arial Narrow", sans-serif; }
 h1 { font-size: clamp(3rem, 5vw, 4.5rem); font-weight: 800; line-height: .92; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
 h2 { font-size: clamp(2.4rem, 4vw, 3.4rem); font-weight: 800; line-height: 1; }
-:focus-visible, .file:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .board :focus-visible { outline-color: var(--yellow); }
 
 /* ---------- page: blue scoreboard beside the ice ---------- */
@@ -31,12 +31,11 @@ h2 { font-size: clamp(2.4rem, 4vw, 3.4rem); font-weight: 800; line-height: 1; }
 @media (max-width: 1079px) { .title:not(:only-child) { padding-bottom: 14px; } .setup .title { padding-bottom: 32px; } }
 
 /* ---------- controls ---------- */
-button, .file { font: 600 1rem/1.2 Text, system-ui, sans-serif; color: inherit; background: none; border: 0; padding: 12px 0; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
-button:hover, .file:hover { text-decoration-thickness: 3px; }
+button { font: 600 1rem/1.2 Text, system-ui, sans-serif; color: inherit; background: none; border: 0; padding: 12px 0; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+button:hover { text-decoration-thickness: 3px; }
 button.primary { background: var(--blue); color: #fff; padding: 15px 28px; font-size: 1.125rem; text-decoration: none; }
 button.primary:hover { background: var(--deep); }
 button.primary:disabled { background: #c3d0d7; color: #465a66; cursor: not-allowed; }
-.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .links { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .links + * { margin-top: 8px; }
 input, select { font: inherit; color: inherit; min-width: 0; width: 100%; min-height: 46px; border-radius: 0; }
@@ -133,7 +132,7 @@ dialog .row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-i
 @media (prefers-reduced-motion: reduce) { .won .stone, .b.won .stone { transition: none; } }
 @media print {
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  :root { background: #fff; } button:not([aria-pressed=true]), .file, .banner, .next, details, .links { display: none !important; }
+  :root { background: #fff; } button:not([aria-pressed=true]), .banner, .next, details, .links { display: none !important; }
   .hall { display: block; min-height: 0; } .board { background: #fff; color: #000; padding: 0 0 12px; } .board p, th, td:first-child, .minor, td.pts, .lot { color: #000; } .ice { padding: 0 0 16px; } .lane { break-inside: avoid; border: 1px solid #999; }
 }
 

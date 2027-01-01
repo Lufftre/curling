@@ -128,13 +128,12 @@ async function renderHome() {
     <span class="meta"><span>${x.finished ? `<strong>${esc(x.leader)}</strong> vann` : `Omgång ${x.round} av ${x.planned}${x.leader ? `, <strong>${esc(x.leader)}</strong> leder` : ''}`}</span><span class="soft">${day(x.createdAt)}, ${x.teams} lag</span></span></a>`;
   app.innerHTML = `<div class="hall setup"><section class="board title"><h1>Schenkel</h1><p>Curlingturneringar där varje ny omgång lottas efter ställningen. Välj en turnering för att se matcher och tabell.</p>
       ${admin ? '<button class="primary light" id="new">Ny turnering</button>' : ''}
-      <div class="links">${admin ? '<label class="file">Öppna säkerhetskopia<input type="file" accept=".json,application/json" data-import></label><button id="logout">Logga ut</button>' : '<button id="signin">Logga in som arrangör</button>'}</div></section>
+      <div class="links">${admin ? '<button id="logout">Logga ut</button>' : '<button id="signin">Logga in som arrangör</button>'}</div></section>
     <section class="ice"><div class="top"><h2>Turneringar</h2></div>
       ${list?.length ? `<div class="lanes">${list.map(row).join('')}</div>` : `<p>${list ? `Inga turneringar än.${admin ? ' Tryck på Ny turnering för att skapa den första.' : ''}` : 'Listan gick inte att hämta. Ladda om sidan.'}</p>`}</section></div>`;
   if (admin) {
     $('#new').onclick = () => go('/ny');
     $('#logout').onclick = async () => { try { await api('POST', '/logout', {}); admin = false; renderHome(); } catch (e) { problem(e); } };
-    wireImport();
   } else $('#signin').onclick = askLogin;
 }
 
@@ -227,7 +226,7 @@ function render() {
       <div class="next" id="next"></div>
       ${admin ? `<details id="rename"><summary>Ändra namn</summary><div><label class="tname"><span>Turnering</span><input id="tname" maxlength="80" value="${esc(t.name)}"></label>
         <div class="names">${t.teams.map((x, i) => `<input data-rename="${i}" maxlength="40" value="${esc(x.name)}" aria-label="Namn på lag ${i + 1}">`).join('')}</div></div></details>
-      <details id="manage"><summary>Säkerhetskopia och borttagning</summary><div class="links"><button id="backup">Ladda ner säkerhetskopia</button><button id="remove">Ta bort turneringen</button></div></details>` : ''}
+      <details id="manage"><summary>Ta bort turneringen</summary><div class="links"><button id="remove">Ta bort turneringen</button></div></details>` : ''}
       ${rules()}</section>
     <section class="board results" id="table" aria-label="Tabell"></section></div>`;
 
@@ -255,11 +254,6 @@ function render() {
   };
   if (admin) {
     $('#tname').onchange = (e) => { const n = e.target.value.trim(); if (!n) { e.target.value = t.name; return; } t.name = n; save(); render(); toast('Namnet är ändrat.'); };
-    $('#backup').onclick = () => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(t, null, 2)], { type: 'application/json' }));
-      a.download = `${t.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    };
     $('#remove').onclick = async () => {
       if (!(await ask(`Vill du ta bort ${t.name}? Den försvinner för alla.`, 'Ta bort'))) return;
       try { await api('DELETE', `/tournaments/${id}`); localStorage.removeItem(PENDING + id); dirty = false; go('/'); } catch (e) { if (e.status === 401) askLogin(); else problem(e); }
@@ -300,16 +294,6 @@ function refresh() {
     const used = t.rounds[n - 1].some((m) => !['empty', 'bye'].includes(checkMatch(m, t.ends).status));
     if (used && !(await ask(`Resultaten i omgång ${n} tas bort. Vill du ångra lottningen?`, 'Ångra lottningen'))) return;
     t.rounds.pop(); view = t.rounds.length - 1; save(); render();
-  };
-}
-
-function wireImport() {
-  $('[data-import]').onchange = async (e) => {
-    const file = e.target.files[0]; e.target.value = '';
-    if (!file) return;
-    let data;
-    try { data = parseTournament(JSON.parse(await file.text())); } catch { return toast('Filen är inte en giltig säkerhetskopia.'); }
-    await create(data);
   };
 }
 
