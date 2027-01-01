@@ -1,4 +1,4 @@
-import { MIN_TEAMS, MAX_TEAMS, checkMatch, winner, standings, roundDone, drawRound, shuffle, createTournament, parseTournament, mergeTournament } from './schenkel.js';
+import { MIN_TEAMS, MAX_TEAMS, MIN_SHEETS, MAX_SHEETS, sheetHistory, checkMatch, winner, standings, roundDone, drawRound, shuffle, createTournament, parseTournament, mergeTournament } from './schenkel.js';
 
 const DRAFT = 'schenkel.draft', PENDING = 'schenkel.pending.';
 const app = document.querySelector('#app');
@@ -13,7 +13,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let admin = false, t = null, view = 0;
 // Sync state of the open tournament: base is what the server had when we last heard from it.
 let id = null, version = 0, base = null, dirty = false, saving = false, saveTimer, shape = '';
-let draft = { name: '', count: 8, planned: 4, ends: 8, bye: { points: 2, ends: 0, stones: 0 }, names: Array(MAX_TEAMS).fill('') };
+let draft = { name: '', count: 8, planned: 4, ends: 8, sheets: 4, bye: { points: 2, ends: 0, stones: 0 }, names: Array(MAX_TEAMS).fill('') };
 
 /* ---------- server and sync ---------- */
 function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
@@ -137,27 +137,41 @@ async function renderHome() {
   } else $('#signin').onclick = askLogin;
 }
 
+/* ---------- sheets ---------- */
+const sign = (sheet) => (sheet ? `<span class="sign"><span>Bana</span> <b>${sheet}</b></span>` : '');
+/** Lanes in playing order, under a heading per slot when the hall cannot hold the whole round at once. */
+function bySlot(items) {
+  const many = items.some((x) => x.slot > 1);
+  return [...items].sort((a, b) => (a.slot ?? 99) - (b.slot ?? 99) || (a.sheet ?? 0) - (b.sheet ?? 0))
+    .map((x, i, all) => (many && x.slot && x.slot !== all[i - 1]?.slot ? `<h3 class="slot">Pass ${x.slot}</h3>` : '') + x.html).join('');
+}
+
 /* ---------- setup ---------- */
 function renderSetup() {
   const d = draft, odd = d.count % 2 === 1;
   const slot = (i) => `<div class="end ${i % 2 ? 'b' : 'a'}">${house}<input class="name" data-team="${i}" maxlength="40" value="${esc(d.names[i])}" placeholder="Lag ${i + 1}" aria-label="Lag ${i + 1}"></div>`;
   const matches = Array.from({ length: Math.ceil(d.count / 2) }, (_, i) => {
     const bye = odd && i === (d.count - 1) / 2;
-    return bye ? `<div class="lane enter bye">${slot(i * 2)}<p>Frilott, vilar i omgång 1</p></div>` : `<div class="lane enter">${slot(i * 2)}<span class="vs">möter</span>${slot(i * 2 + 1)}</div>`;
-  }).join('');
+    if (bye) return { html: `<div class="lane enter bye">${slot(i * 2)}<p>Frilott, vilar i omgång 1</p></div>` };
+    const sheet = (i % d.sheets) + 1;
+    return { sheet, slot: Math.floor(i / d.sheets) + 1, html: `<div class="lane enter">${sign(sheet)}${slot(i * 2)}<span class="vs">möter</span>${slot(i * 2 + 1)}</div>` };
+  });
+  const games = Math.floor(d.count / 2), slots = Math.ceil(games / d.sheets);
   app.innerHTML = `<div class="hall setup">
     <section class="board title"><a class="back" href="/" data-link>Alla turneringar</a><h1>Ny turnering</h1><p>Mata in lagen så som de möts i första omgången. Därefter lottas varje ny omgång efter ställningen i tabellen.</p>
       <div class="settings">
       <label class="wide"><span>Turneringens namn</span><input id="name" maxlength="80" value="${esc(d.name)}" placeholder="Curlingturnering"></label>
-      <label><span>Antal lag</span><select id="count">${options(MIN_TEAMS, MAX_TEAMS, d.count)}</select></label>
-      <label><span>Omgångar</span><select id="planned">${options(2, d.count - 1, d.planned)}</select></label>
-      <label><span>Endar per match</span><select id="ends">${options(2, 10, d.ends)}</select></label>
+      <label class="half"><span>Antal lag</span><select id="count">${options(MIN_TEAMS, MAX_TEAMS, d.count)}</select></label>
+      <label class="half"><span>Omgångar</span><select id="planned">${options(2, d.count - 1, d.planned)}</select></label>
+      <label class="half"><span>Endar per match</span><select id="ends">${options(2, 10, d.ends)}</select></label>
+      <label class="half"><span>Banor i hallen</span><select id="sheets">${options(MIN_SHEETS, MAX_SHEETS, d.sheets)}</select></label>
+      ${slots > 1 ? `<p>${games} matcher på ${d.sheets} banor spelas i ${slots} pass per omgång.</p>` : ''}
       ${odd ? `<p>Med udda antal lag vilar ett lag varje omgång. Så räknas en frilott:</p>
         <label><span>Poäng</span><select data-bye="points">${options(0, 2, d.bye.points)}</select></label>
         <label><span>Endar</span><select data-bye="ends">${options(0, 10, d.bye.ends)}</select></label>
         <label><span>Stenar</span><select data-bye="stones">${options(0, 20, d.bye.stones)}</select></label>` : ''}</div></section>
     <section class="ice"><div class="top"><h2>Omgång 1</h2><button id="shuffle">Slumpa matcherna</button></div>
-      <div class="lanes">${matches}</div>
+      <div class="lanes numbered">${bySlot(matches)}</div>
       <div class="next"><button class="primary" id="start">Starta turneringen</button><p class="err" id="err" role="alert"></p></div>
       ${rules()}</section></div>`;
 
@@ -166,6 +180,7 @@ function renderSetup() {
   $('#count').onchange = (e) => { d.count = +e.target.value; d.planned = Math.min(d.planned, d.count - 1); keep(); renderSetup(); $('#count').focus(); };
   $('#planned').onchange = (e) => { d.planned = +e.target.value; keep(); };
   $('#ends').onchange = (e) => { d.ends = +e.target.value; keep(); };
+  $('#sheets').onchange = (e) => { d.sheets = +e.target.value; keep(); renderSetup(); $('#sheets').focus(); };
   $$('[data-bye]').forEach((el) => { el.onchange = () => { d.bye[el.dataset.bye] = +el.value; keep(); }; });
   const inputs = $$('[data-team]');
   inputs.forEach((el, i) => {
@@ -192,11 +207,19 @@ async function create(data) {
   try { const r = await api('POST', '/tournaments', { data }); go(`/t/${r.id}`); return true; } catch (e) { if (e.status === 401) { admin = false; askLogin(); } else problem(e); return false; }
 }
 
+function sheetTable() {
+  const cols = Array.from({ length: t.sheets }, (_, i) => i + 1), past = sheetHistory(t);
+  return `<details id="sheetuse"><summary>Banfördelning</summary><div><p>Så många gånger har varje lag spelat på varje bana, lottade omgångar inräknade.</p><div class="scroll"><table class="use">
+    <thead><tr><th>Lag</th>${cols.map((c) => `<th>Bana ${c}</th>`).join('')}</tr></thead>
+    <tbody>${t.teams.map((x, i) => `<tr><td>${esc(x.name)}</td>${cols.map((c) => `<td>${past[i].sheet[c] ?? '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></details>`;
+}
+
 const rules = () => `<details id="rules"><summary>Så räknas och lottas det</summary><ul>
   <li>Vinst ger 2 poäng, oavgjort 1 och förlust 0.</li>
   <li>Tabellen avgörs av poäng, sedan vunna endar och sedan antal stenar. Är allt lika avgör en lott som dras när turneringen startar.</li>
   <li>Nästa omgång möts ettan och tvåan, trean och fyran och så vidare. Har två lag redan mötts byts motståndare uppifrån och ned i tabellen.</li>
   <li>Returmöten lottas bara om det inte går att undvika.</li>
+  <li>Banorna fördelas så att lagen byter bana så ofta det går. Räcker banorna inte till alla matcher spelas omgången i flera pass, och tidiga och sena pass fördelas också.</li>
   <li>En extra end avgör vem som vinner, men dess end och stenar räknas inte i tabellen.</li>
   <li>Vid udda antal lag vilar det lägst placerade laget som vilat minst antal gånger.</li></ul></details>`;
 
@@ -207,7 +230,7 @@ function matchCard(m, i) {
   if (m.b === null) return `<div class="lane bye"><div class="end a">${house}<span class="name">${teamName(m.a)}</span></div><p>Frilott, ${t.bye.points} poäng</p></div>`;
   const end = (s) => `<div class="end ${s}" data-side="${s}">${house}<span class="name">${teamName(m[s])}</span></div>`;
   const plate = (k, s) => `<input class="plate ${k === 's' ? 'big' : ''}" data-f="${k}${s}" inputmode="numeric" maxlength="2" autocomplete="off" value="${m[k + s] ?? ''}" aria-label="${k === 'e' ? 'Endar' : 'Stenar'} ${teamName(m[s])}" ${admin ? '' : 'disabled'}>`;
-  return `<div class="lane" data-match="${i}" role="group" aria-label="Match ${i + 1}">${end('a')}<div class="score">${plate('e', 'a')}${plate('s', 'a')}${plate('s', 'b')}${plate('e', 'b')}</div>${end('b')}
+  return `<div class="lane" data-match="${i}" role="group" aria-label="${m.sheet ? `Bana ${m.sheet}` : `Match ${i + 1}`}">${sign(m.sheet)}${end('a')}<div class="score">${plate('e', 'a')}${plate('s', 'a')}${plate('s', 'b')}${plate('e', 'b')}</div>${end('b')}
     <label class="extra" hidden><span>Lika antal stenar</span><select data-x ${admin ? '' : 'disabled'}>
       <option value="">Oavgjort</option><option value="a" ${m.x === 'a' ? 'selected' : ''}>${teamName(m.a)} vann extra end</option><option value="b" ${m.x === 'b' ? 'selected' : ''}>${teamName(m.b)} vann extra end</option></select></label>
     <p class="err" role="alert"></p></div>`;
@@ -218,16 +241,16 @@ function render() {
   const open = $$('details[open]').map((d) => d.id);
   document.title = `${t.name} – Stenkoll`;
   app.innerHTML = `
-    <div class="hall"><header class="board title"><a class="back" href="/" data-link>Alla turneringar</a><h1>${esc(t.name)}</h1><p>${t.teams.length} lag, ${t.planned} omgångar, ${t.ends} endar per match</p>${admin ? '<p id="status" role="status"></p>' : '<p>Sidan uppdateras automatiskt.</p>'}
+    <div class="hall"><header class="board title"><a class="back" href="/" data-link>Alla turneringar</a><h1>${esc(t.name)}</h1><p>${t.teams.length} lag, ${t.planned} omgångar, ${t.ends} endar per match${t.sheets ? `, ${t.sheets} banor` : ''}</p>${admin ? '<p id="status" role="status"></p>' : '<p>Sidan uppdateras automatiskt.</p>'}
       <div class="links"><button id="share">Kopiera länk</button><button id="print">Skriv ut</button><button id="totable" class="narrow">Till tabellen</button></div></header>
     <section class="ice"><div class="top"><h2>Omgång ${view + 1}</h2><div class="rounds" role="group" aria-label="Välj omgång">${Array.from({ length: t.planned }, (_, i) => (i < t.rounds.length
       ? `<button data-round="${i}" aria-pressed="${i === view}" aria-label="Omgång ${i + 1}">${i + 1}</button>` : `<span title="Inte lottad än">${i + 1}</span>`)).join('')}</div></div>
-      <div class="lanes"><div class="caps" aria-hidden="true"><div class="score"><span>Endar</span><span>Stenar</span><span>Stenar</span><span>Endar</span></div></div>${t.rounds[view].map(matchCard).join('')}</div>
+      <div class="lanes ${t.sheets ? 'numbered' : ''}"><div class="caps" aria-hidden="true"><div class="score"><span>Endar</span><span>Stenar</span><span>Stenar</span><span>Endar</span></div></div>${bySlot(t.rounds[view].map((m, i) => ({ sheet: m.sheet, slot: m.slot, html: matchCard(m, i) })))}</div>
       <div class="next" id="next"></div>
       ${admin ? `<details id="rename"><summary>Ändra namn</summary><div><label class="tname"><span>Turnering</span><input id="tname" maxlength="80" value="${esc(t.name)}"></label>
         <div class="names">${t.teams.map((x, i) => `<input data-rename="${i}" maxlength="40" value="${esc(x.name)}" aria-label="Namn på lag ${i + 1}">`).join('')}</div></div></details>
       <details id="manage"><summary>Ta bort turneringen</summary><div class="links"><button id="remove">Ta bort turneringen</button></div></details>` : ''}
-      ${rules()}</section>
+      ${t.sheets ? sheetTable() : ''}${rules()}</section>
     <section class="board results" id="table" aria-label="Tabell"></section></div>`;
 
   $$('[data-round]').forEach((b) => { b.onclick = () => { view = +b.dataset.round; render(); $(`[data-round="${view}"]`).focus(); }; });
@@ -335,6 +358,6 @@ addEventListener('online', flush);
 document.addEventListener('visibilitychange', () => (document.hidden ? flush() : poll()));
 
 const d = load(DRAFT);
-if (d && Array.isArray(d.names) && d.names.length === MAX_TEAMS && d.names.every((n) => typeof n === 'string') && d.bye && d.count >= MIN_TEAMS && d.count <= MAX_TEAMS) draft = d;
+if (d && Array.isArray(d.names) && d.names.length === MAX_TEAMS && d.names.every((n) => typeof n === 'string') && d.bye && d.count >= MIN_TEAMS && d.count <= MAX_TEAMS) draft = { ...draft, ...d };
 try { admin = (await api('GET', '/me')).admin; } catch { /* shown by route */ }
 route();

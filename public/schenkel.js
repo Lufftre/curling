@@ -1,6 +1,8 @@
 // Schenkel system: pure tournament logic, no DOM.
 export const MIN_TEAMS = 8;
 export const MAX_TEAMS = 16;
+export const MIN_SHEETS = 2;
+export const MAX_SHEETS = 8;
 
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 
@@ -87,7 +89,53 @@ function pairRanked(ids, met) {
   return { pairs, rematches: best(0) };
 }
 
-export const newMatch = (a, b) => ({ a, b, sa: null, sb: null, ea: null, eb: null, x: null });
+export const newMatch = (a, b) => ({ a, b, sa: null, sb: null, ea: null, eb: null, x: null, sheet: null, slot: null });
+
+/** How many times each team has played on each sheet and in each slot (a slot is a group of matches played at the same time). */
+export function sheetHistory(t) {
+  const rows = t.teams.map(() => ({ sheet: {}, slot: {} }));
+  for (const m of t.rounds.flat()) {
+    if (m.b === null || !m.sheet) continue;
+    for (const id of [m.a, m.b]) for (const k of ['sheet', 'slot']) rows[id][k][m[k]] = (rows[id][k][m[k]] ?? 0) + 1;
+  }
+  return rows;
+}
+
+/**
+ * Give every match a sheet, and a slot when there are more matches than sheets.
+ * Picks the assignment where teams return to the same sheet as seldom as
+ * possible, and then the one that spreads early and late slots most evenly.
+ */
+export function assignSheets(t, matches) {
+  if (!t.sheets) return matches;
+  const games = matches.filter((m) => m.b !== null), full = (1 << games.length) - 1;
+  const slots = Math.ceil(games.length / t.sheets), places = slots * t.sheets, past = sheetHistory(t), memo = new Map();
+  const cost = (m, sheet, slot) => [m.a, m.b].reduce((sum, id) => sum + 1000 * (past[id].sheet[sheet] ?? 0) + (past[id].slot[slot] ?? 0), 0);
+  const best = (place, used) => {
+    if (used === full) return { cost: 0 };
+    if (place === places) return { cost: Infinity };
+    const k = place * 256 + used;
+    if (memo.has(k)) return memo.get(k);
+    const sheet = (place % t.sheets) + 1, slot = Math.floor(place / t.sheets) + 1;
+    let res = { cost: Infinity };
+    games.forEach((m, i) => {
+      if (used & (1 << i)) return;
+      const c = cost(m, sheet, slot) + best(place + 1, used | (1 << i)).cost;
+      if (c < res.cost) res = { cost: c, game: i };
+    });
+    // Only the last slot may leave sheets empty.
+    if (slot === slots) { const c = best(place + 1, used).cost; if (c < res.cost) res = { cost: c }; }
+    memo.set(k, res);
+    return res;
+  };
+  for (let place = 0, used = 0; used !== full; place++) {
+    const { game } = best(place, used);
+    if (game === undefined) continue;
+    Object.assign(games[game], { sheet: (place % t.sheets) + 1, slot: Math.floor(place / t.sheets) + 1 });
+    used |= 1 << game;
+  }
+  return matches;
+}
 
 export const roundDone = (t, r) => r.every((m) => ['done', 'bye'].includes(checkMatch(m, t.ends).status));
 
@@ -95,7 +143,7 @@ export const roundDone = (t, r) => r.every((m) => ['done', 'bye'].includes(check
 export function drawRound(t) {
   const rows = standings(t), ids = rows.map((r) => r.id), met = new Map();
   for (const m of t.rounds.flat()) if (m.b !== null) met.set(key(m.a, m.b), (met.get(key(m.a, m.b)) ?? 0) + 1);
-  if (ids.length % 2 === 0) return pairRanked(ids, met).pairs.map(([a, b]) => newMatch(a, b));
+  if (ids.length % 2 === 0) return assignSheets(t, pairRanked(ids, met).pairs.map(([a, b]) => newMatch(a, b)));
 
   // Odd field: the lowest ranked team with the fewest byes sits out.
   const fewest = Math.min(...rows.map((r) => r.byes));
@@ -105,7 +153,7 @@ export function drawRound(t) {
     if (!pick || res.rematches < pick.rematches) pick = { ...res, id: r.id };
     if (!pick.rematches) break;
   }
-  return [...pick.pairs.map(([a, b]) => newMatch(a, b)), newMatch(pick.id, null)];
+  return assignSheets(t, [...pick.pairs.map(([a, b]) => newMatch(a, b)), newMatch(pick.id, null)]);
 }
 
 export function shuffle(list, rnd = Math.random) {
@@ -115,14 +163,16 @@ export function shuffle(list, rnd = Math.random) {
 }
 
 /** names are in match order: 0-1, 2-3 ... An odd last team gets the bye. */
-export function createTournament({ name, names, planned, ends, bye }, rnd = Math.random) {
+export function createTournament({ name, names, planned, ends, bye, sheets = null }, rnd = Math.random) {
   const lots = shuffle(names.map((_, i) => i + 1), rnd);
   const first = [];
   for (let i = 0; i < names.length; i += 2) first.push(newMatch(i, i + 1 < names.length ? i + 1 : null));
-  return { v: 1, name, planned, ends, bye, teams: names.map((n, i) => ({ name: n, lot: lots[i] })), rounds: [first] };
+  const t = { v: 1, name, planned, ends, sheets, bye, teams: names.map((n, i) => ({ name: n, lot: lots[i] })), rounds: [] };
+  t.rounds.push(assignSheets(t, first));
+  return t;
 }
 
-/** Returns a clean copy of untrusted data (backup file, link, storage) or throws. */
+/** Returns a clean copy of untrusted data (request, storage) or throws. */
 export function parseTournament(d) {
   const need = (ok) => { if (!ok) throw new Error('Ogiltig turneringsdata'); };
   const int = (v, lo, hi) => { need(Number.isInteger(v) && v >= lo && v <= hi); return v; };
@@ -132,6 +182,9 @@ export function parseTournament(d) {
   const teams = d.teams.map((t) => ({ name: text(t?.name), lot: int(t.lot, 1, n) }));
   need(new Set(teams.map((t) => t.lot)).size === n);
   int(d.rounds.length, 1, n - 1);
+  // Tournaments made before sheets existed have none.
+  const sheets = d.sheets == null ? null : int(d.sheets, MIN_SHEETS, MAX_SHEETS);
+  const place = (v, hi) => (v == null || !sheets ? null : int(v, 1, hi));
   const rounds = d.rounds.map((r) => {
     need(Array.isArray(r) && r.length === Math.ceil(n / 2));
     const seen = new Set();
@@ -139,11 +192,11 @@ export function parseTournament(d) {
     const num = (v) => (v === null ? null : int(v, 0, 999));
     return r.map((m) => {
       need(m && (m.b !== null || n % 2 === 1) && [null, 'a', 'b'].includes(m.x));
-      return { a: use(m.a), b: m.b === null ? null : use(m.b), sa: num(m.sa), sb: num(m.sb), ea: num(m.ea), eb: num(m.eb), x: m.x };
+      return { a: use(m.a), b: m.b === null ? null : use(m.b), sa: num(m.sa), sb: num(m.sb), ea: num(m.ea), eb: num(m.eb), x: m.x, sheet: place(m.sheet, sheets), slot: place(m.slot, MAX_TEAMS / 2) };
     });
   });
   return {
-    v: 1, name: text(d.name), planned: int(d.planned, rounds.length, n - 1), ends: int(d.ends, 1, 12),
+    v: 1, name: text(d.name), planned: int(d.planned, rounds.length, n - 1), ends: int(d.ends, 1, 12), sheets,
     bye: { points: int(d.bye.points, 0, 2), ends: int(d.bye.ends, 0, 12), stones: int(d.bye.stones, 0, 99) }, teams, rounds,
   };
 }

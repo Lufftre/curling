@@ -30,6 +30,7 @@ Deleted tournaments are only hidden (`deleted_at`) and can be restored in the da
 
 From the Zuger Cherry Rocker 2010 regulations: points/ends/stones, and pairs that have already met are swapped from the top down.
 https://www.cczug.ch/images/Cherries/Spielreglement_Cherry_Rocker_2010.pdf
+Halls have 2–8 sheets. Sheets are assigned so that teams repeat a sheet as seldom as possible. Rounds that do not fit are split into slots ("pass").
 How a bye is scored is our own choice and can be changed at setup.
 
 Fonts: Sofia Sans Extra Condensed and Familjen Grotesk (SIL OFL), self-hosted Latin subsets.
