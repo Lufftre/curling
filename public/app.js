@@ -126,7 +126,7 @@ async function renderHome() {
   if (location.pathname !== '/') return;
   const row = (x) => `<a class="lane item" href="/t/${x.id}" data-link><span class="end a ${x.finished ? 'won' : ''}">${house}<span class="name">${esc(x.name)}</span></span>
     <span class="meta"><span>${x.finished ? `<strong>${esc(x.leader)}</strong> vann` : `Omgång ${x.round} av ${x.planned}${x.leader ? `, <strong>${esc(x.leader)}</strong> leder` : ''}`}</span><span class="soft">${day(x.createdAt)}, ${x.teams} lag</span></span></a>`;
-  app.innerHTML = `<div class="hall setup"><section class="board title"><h1>Schenkel</h1><p>Curlingturneringar där varje ny omgång lottas efter ställningen. Välj en turnering för att se matcher och tabell.</p>
+  app.innerHTML = `<div class="hall setup"><section class="board title"><h1>Stenkoll</h1>
       ${admin ? '<button class="primary light" id="new">Ny turnering</button>' : ''}
       <div class="links">${admin ? '<button id="logout">Logga ut</button>' : '<button id="signin">Logga in som arrangör</button>'}</div></section>
     <section class="ice"><div class="top"><h2>Turneringar</h2></div>
@@ -216,7 +216,7 @@ function matchCard(m, i) {
 function render() {
   view = Math.min(view, t.rounds.length - 1);
   const open = $$('details[open]').map((d) => d.id);
-  document.title = `${t.name} – Schenkel`;
+  document.title = `${t.name} – Stenkoll`;
   app.innerHTML = `
     <div class="hall"><header class="board title"><a class="back" href="/" data-link>Alla turneringar</a><h1>${esc(t.name)}</h1><p>${t.teams.length} lag, ${t.planned} omgångar, ${t.ends} endar per match</p>${admin ? '<p id="status" role="status"></p>' : '<p>Sidan uppdateras automatiskt.</p>'}
       <div class="links"><button id="share">Kopiera länk</button><button id="print">Skriv ut</button><button id="totable" class="narrow">Till tabellen</button></div></header>
@@ -304,7 +304,7 @@ async function route() {
   if (dirty) flush();
   const path = location.pathname, next = /^\/t\/([0-9a-f]{10})$/.exec(path)?.[1] ?? null;
   clearTimeout(saveTimer);
-  id = next; t = null; base = null; dirty = false; status = 'saved'; document.title = 'Schenkel – curlingturneringar';
+  id = next; t = null; base = null; dirty = false; status = 'saved'; document.title = 'Stenkoll – curlingturneringar';
   if (path === '/ny') { if (admin) return renderSetup(); history.replaceState(null, '', '/'); await renderHome(); return askLogin(); }
   if (!next) return renderHome();
   let r;

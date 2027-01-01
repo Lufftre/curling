@@ -1,6 +1,6 @@
-# Curling: Schenkel
+# Stenkoll
 
-Tournament tool for the Schenkel system, 8–16 teams. Everyone can follow tournaments live; organisers log in with a shared password to create and edit them.
+Curling tournament tool for the Schenkel system, 8–16 teams. Everyone can follow tournaments live; organisers log in with a shared password to create and edit them.
 
 - `server.js`: Node HTTP server, JSON API and Postgres storage (`pg` is the only dependency)
 - `public/schenkel.js`: ranking, pairing, validation and merging of simultaneous edits. Used by both server and browser
